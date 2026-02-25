@@ -147,17 +147,17 @@ export default function GamePage() {
   const latestTurn = turnHistory[turnHistory.length - 1];
 
   return (
-    <div className="min-h-screen bg-gray-100 font-sans">
-      <header className="bg-white shadow">
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+      <header className="bg-white shadow-sm border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-gray-900">Convergent Simulation</h1>
-          <button onClick={handleLogout} className="text-gray-600 hover:text-gray-900 border px-3 py-1 rounded">Logout</button>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Convergent Simulation</h1>
+          <button onClick={handleLogout} className="text-slate-600 hover:text-slate-900 font-medium border border-slate-300 px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">Logout</button>
         </div>
       </header>
       
       <main className="max-w-7xl mx-auto px-4 py-8">
         {isGameOver && (
-          <div className={`mb-6 p-4 rounded-lg shadow mb-6 text-center ${game.status === 'won' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+          <div className={`mb-8 p-6 rounded-xl shadow-sm text-center border ${game.status === 'won' ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-rose-50 text-rose-900 border-rose-200'}`}>
             <h2 className="text-3xl font-bold mb-2">{game.status === 'won' ? 'You Won!' : 'Game Over - You Lost'}</h2>
             <p className="text-lg">
               {game.status === 'won' 
@@ -166,7 +166,7 @@ export default function GamePage() {
             </p>
             <button 
               onClick={resetGame}
-              className="mt-4 bg-gray-800 text-white px-6 py-2 rounded font-bold hover:bg-gray-700"
+              className="mt-6 bg-slate-800 text-white px-8 py-3 rounded-lg font-bold shadow-sm hover:bg-slate-900 transition-colors"
             >
               Start New Game
             </button>

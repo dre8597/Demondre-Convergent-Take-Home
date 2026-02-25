@@ -78,7 +78,7 @@ export default function Login() {
                 required
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm text-gray-900 bg-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-colors sm:text-sm"
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 bg-white text-gray-900 rounded-lg shadow-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-colors sm:text-sm"
                 placeholder="you@example.com"
                 aria-invalid={error ? 'true' : 'false'}
                 aria-describedby={error ? 'error-message' : undefined}
@@ -100,7 +100,7 @@ export default function Login() {
                 required
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                className="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm text-gray-900 bg-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-colors sm:text-sm"
+                className="appearance-none block w-full px-4 py-3 border border-gray-300 bg-white text-gray-900 rounded-lg shadow-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-colors sm:text-sm"
                 placeholder="••••••••"
                 aria-invalid={error ? 'true' : 'false'}
                 aria-describedby={error ? 'error-message' : undefined}
