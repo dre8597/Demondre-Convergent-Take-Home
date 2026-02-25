@@ -9,6 +9,34 @@ import { useRouter } from 'next/navigation';
 import type { TurnData } from '@/components/Dashboard';
 import type { DecisionsProps } from '@/components/DecisionPanel';
 
+const DEFAULT_INITIAL_CASH = 1_000_000;
+
+function toFiniteNumber(value: unknown, fallback = 0): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === 'string') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+
+  return fallback;
+}
+
+function normalizeTurnData(turn: Record<string, unknown>): TurnData {
+  return {
+    quarter: toFiniteNumber(turn.quarter),
+    cash: toFiniteNumber(turn.cash),
+    revenue: toFiniteNumber(turn.revenue),
+    net_income: toFiniteNumber(turn.net_income),
+    engineers: toFiniteNumber(turn.engineers),
+    sales_staff: toFiniteNumber(turn.sales_staff),
+  };
+}
+
 export default function GamePage() {
   const [game, setGame] = useState<{ id: string, status: string, current_quarter: number } | null>(null);
   const [turnHistory, setTurnHistory] = useState<TurnData[]>([]);
@@ -71,7 +99,7 @@ export default function GamePage() {
         .eq('game_id', currentGame.id)
         .order('quarter', { ascending: true });
       
-      setTurnHistory(history || []);
+      setTurnHistory((history ?? []).map((turn) => normalizeTurnData(turn as Record<string, unknown>)));
     }
     
     setLoading(false);
@@ -109,7 +137,7 @@ export default function GamePage() {
     setAdvancing(true);
 
     try {
-      const res = await fetch('/api/advance', {
+      const res = await fetch('/advance', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -126,7 +154,7 @@ export default function GamePage() {
 
       // Avoid refetching full history, update state directly
       setGame(d.game);
-      setTurnHistory(prev => [...prev, d.turn]);
+      setTurnHistory(prev => [...prev, normalizeTurnData(d.turn as Record<string, unknown>)]);
     } catch (e) {
       console.error(e);
       alert('Failed to advance turn');
@@ -145,6 +173,10 @@ export default function GamePage() {
 
   const isGameOver = game.status !== 'active';
   const latestTurn = turnHistory[turnHistory.length - 1];
+  const initialTurn = turnHistory.find((turn) => turn.quarter === 0);
+  const initialCash = initialTurn?.cash ?? DEFAULT_INITIAL_CASH;
+  const endingCash = latestTurn?.cash ?? initialCash;
+  const cumulativeProfit = endingCash - initialCash;
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
@@ -161,9 +193,12 @@ export default function GamePage() {
             <h2 className="text-3xl font-bold mb-2">{game.status === 'won' ? 'You Won!' : 'Game Over - You Lost'}</h2>
             <p className="text-lg">
               {game.status === 'won' 
-                ? `Congratulations! You survived 10 years with $${latestTurn?.cash.toLocaleString()} in cash.` 
+                ? `Congratulations! You survived 10 years with $${endingCash.toLocaleString()} in cash.` 
                 : 'You ran out of cash. Try again!'}
             </p>
+            {game.status === 'won' && (
+              <p className="text-lg font-semibold mt-2">Cumulative Profit: ${cumulativeProfit.toLocaleString()}</p>
+            )}
             <button 
               onClick={resetGame}
               className="mt-6 bg-slate-800 text-white px-8 py-3 rounded-lg font-bold shadow-sm hover:bg-slate-900 transition-colors"
