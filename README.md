@@ -2,7 +2,7 @@
 
 Single-player business simulation game built with **Next.js 14 (App Router)**, **React 18**, **Supabase**, **Zod**, and **Tailwind CSS**.
 
-## Quickstart (npm only, <=5 commands)
+## Quickstart
 
 Prereqs: Node 18+ and a Supabase project.
 
