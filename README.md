@@ -53,11 +53,9 @@ npm run dev
   - lose when cash reaches `<= 0`
   - win when reaching quarter 40 with positive cash
 
-### API + persistence architecture (`POST /advance` primary)
-- **Primary route used by the game UI**: `POST /advance` (see `fetch('/advance', ...)` in `src/app/game/page.tsx`).
-- **Compatibility alias**: `POST /api/advance`.
-  - Route wiring keeps parity: `src/app/api/advance/route.ts` re-exports `POST` from `src/app/advance/route.ts`, and `src/app/advance/route.ts` binds to `handleAdvancePost` in `src/app/api/advance/handler.ts`.
-  - Result: both paths execute the exact same handler and validation/persistence logic.
+### API + persistence architecture (`POST /advance`)
+- **Canonical route used by the game UI**: `POST /advance` (see `fetch('/advance', ...)` in `src/app/game/page.tsx`).
+- Route wiring: `src/app/advance/route.ts` binds `POST` to `handleAdvancePost` in `src/app/api/advance/handler.ts`.
 - Strict boundary checks in handler:
   - `Content-Type: application/json`
   - malformed JSON rejection
@@ -111,7 +109,6 @@ Displayed in `src/app/game/page.tsx` on win:
 ## What was cut/descoped
 
 - **Chart rendering** was intentionally descoped in favor of the required **last-4-quarter table** (requirement allows chart *or* table).
-- **One canonical mutation handler** instead of split business logic per route: both `/advance` and `/api/advance` intentionally share one handler for parity and reduced drift.
 - **Database migration runner script** in npm scripts is not included; apply `supabase/schema.sql` manually in the Supabase SQL editor.
 
 ## Known issues
@@ -130,12 +127,12 @@ Displayed in `src/app/game/page.tsx` on win:
 ## Verification commands
 
 ```bash
-npm run test:advance-parity
+npm run test:advance-route
 npm run lint
 npm run build
 ```
 
-`test:advance-parity` validates parity and hardening behavior across both routes (`/advance` and `/api/advance`), including malformed JSON handling, media-type enforcement, unknown-field rejection, auth denial parity, conflict mapping, and idempotent replay behavior.
+`test:advance-route` validates `/advance` request hardening and behavior, including malformed JSON handling, media-type enforcement, unknown-field rejection, auth denial, conflict mapping, and idempotent replay behavior.
 
 ## Tech stack
 

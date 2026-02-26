@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start -p 3005",
     "lint": "next lint",
-    "test:advance-parity": "tsx --test tests/advance-route-parity.test.ts"
+    "test:advance-route": "tsx --test tests/advance-route.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.8.0",
