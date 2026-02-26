@@ -1,15 +1,25 @@
--- Authentication is handled by Supabase Auth (auth.users)
+-- Convergent Simulation Game
+--
+-- Goals:
+-- 1) Safe to re-run (idempotent DDL + policy recreation + CREATE OR REPLACE function)
+-- 2) Production-safe turn advancement via atomic RPC
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ---------------------------------------------------------------------------
+-- Core tables
+-- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.games (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'won', 'lost')),
   current_quarter integer NOT NULL DEFAULT 0 CHECK (current_quarter BETWEEN 0 AND 40),
-  created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE TABLE IF NOT EXISTS public.game_turns (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  game_id uuid REFERENCES public.games(id) ON DELETE CASCADE,
+  game_id uuid NOT NULL REFERENCES public.games(id) ON DELETE CASCADE,
   quarter integer NOT NULL CHECK (quarter BETWEEN 0 AND 40),
 
   -- State at end of quarter
@@ -23,158 +33,74 @@ CREATE TABLE IF NOT EXISTS public.game_turns (
   net_income numeric NOT NULL DEFAULT 0,
   total_payroll numeric NOT NULL DEFAULT 0,
   new_hire_cost numeric NOT NULL DEFAULT 0,
-  units_sold integer NOT NULL DEFAULT 0,
+  units_sold integer NOT NULL DEFAULT 0 CHECK (units_sold >= 0),
 
   -- Decisions that led to this state
-  price numeric,
-  salary_pct numeric,
-  new_engineers integer,
-  new_sales integer,
+  price numeric CHECK (price IS NULL OR price >= 0),
+  salary_pct numeric CHECK (salary_pct IS NULL OR salary_pct >= 0),
+  new_engineers integer CHECK (new_engineers IS NULL OR new_engineers >= 0),
+  new_sales integer CHECK (new_sales IS NULL OR new_sales >= 0),
 
   -- Audit / idempotency metadata
   request_id uuid,
   actor_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
-  request_source text NOT NULL DEFAULT 'api',
+  request_source text NOT NULL DEFAULT 'api' CHECK (char_length(request_source) BETWEEN 1 AND 64),
 
-  created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL,
-  UNIQUE(game_id, quarter)
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+
+  CONSTRAINT game_turns_game_quarter_unique UNIQUE (game_id, quarter)
 );
 
-ALTER TABLE public.game_turns ADD COLUMN IF NOT EXISTS total_payroll numeric NOT NULL DEFAULT 0;
-ALTER TABLE public.game_turns ADD COLUMN IF NOT EXISTS new_hire_cost numeric NOT NULL DEFAULT 0;
-ALTER TABLE public.game_turns ADD COLUMN IF NOT EXISTS units_sold integer NOT NULL DEFAULT 0;
-ALTER TABLE public.game_turns ADD COLUMN IF NOT EXISTS request_id uuid;
-ALTER TABLE public.game_turns ADD COLUMN IF NOT EXISTS actor_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL;
-ALTER TABLE public.game_turns ADD COLUMN IF NOT EXISTS request_source text NOT NULL DEFAULT 'api';
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'games_current_quarter_bounds'
-  ) THEN
-    ALTER TABLE public.games
-      ADD CONSTRAINT games_current_quarter_bounds CHECK (current_quarter BETWEEN 0 AND 40);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_quarter_bounds'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_quarter_bounds CHECK (quarter BETWEEN 0 AND 40);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_engineers_nonnegative'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_engineers_nonnegative CHECK (engineers >= 0);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_sales_staff_nonnegative'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_sales_staff_nonnegative CHECK (sales_staff >= 0);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_quality_nonnegative'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_quality_nonnegative CHECK (quality >= 0);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_units_sold_nonnegative'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_units_sold_nonnegative CHECK (units_sold >= 0);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_new_engineers_nonnegative'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_new_engineers_nonnegative CHECK (new_engineers IS NULL OR new_engineers >= 0);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_new_sales_nonnegative'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_new_sales_nonnegative CHECK (new_sales IS NULL OR new_sales >= 0);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_price_nonnegative'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_price_nonnegative CHECK (price IS NULL OR price >= 0);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_salary_pct_nonnegative'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_salary_pct_nonnegative CHECK (salary_pct IS NULL OR salary_pct >= 0);
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'game_turns_request_source_len'
-  ) THEN
-    ALTER TABLE public.game_turns
-      ADD CONSTRAINT game_turns_request_source_len CHECK (char_length(request_source) BETWEEN 1 AND 64);
-  END IF;
-END $$;
-
 CREATE UNIQUE INDEX IF NOT EXISTS game_turns_game_id_request_id_uq
-  ON public.game_turns(game_id, request_id)
+  ON public.game_turns (game_id, request_id)
   WHERE request_id IS NOT NULL;
 
--- RLS Policies
+-- ---------------------------------------------------------------------------
+-- Row-level security
+-- ---------------------------------------------------------------------------
 ALTER TABLE public.games ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.game_turns ENABLE ROW LEVEL SECURITY;
 
+-- Select policies
 DROP POLICY IF EXISTS "Users can only see their own games" ON public.games;
 CREATE POLICY "Users can only see their own games" ON public.games
-  FOR SELECT USING (auth.uid() = user_id);
+  FOR SELECT
+  USING (auth.uid() = user_id);
 
 DROP POLICY IF EXISTS "Users can only see turns for their games" ON public.game_turns;
 CREATE POLICY "Users can only see turns for their games" ON public.game_turns
-  FOR SELECT USING (
-    EXISTS (SELECT 1 FROM public.games WHERE id = game_turns.game_id AND user_id = auth.uid())
+  FOR SELECT
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.games g
+      WHERE g.id = game_turns.game_id
+        AND g.user_id = auth.uid()
+    )
   );
 
+-- Insert policies (supports client-side game bootstrap for quarter 0)
+DROP POLICY IF EXISTS "Users can create their own games" ON public.games;
+CREATE POLICY "Users can create their own games" ON public.games
+  FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can create initial turn for their game" ON public.game_turns;
+CREATE POLICY "Users can create initial turn for their game" ON public.game_turns
+  FOR INSERT
+  WITH CHECK (
+    quarter = 0
+    AND EXISTS (
+      SELECT 1
+      FROM public.games g
+      WHERE g.id = game_turns.game_id
+        AND g.user_id = auth.uid()
+    )
+  );
+
+-- ---------------------------------------------------------------------------
+-- Atomic turn advancement RPC
+-- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.advance_game_turn_atomic(
   p_game_id uuid,
   p_expected_quarter integer,
@@ -377,11 +303,14 @@ EXCEPTION
 END;
 $function$;
 
--- Restrict direct writes; /advance must mutate through the RPC
+-- ---------------------------------------------------------------------------
+-- Privileges
+-- ---------------------------------------------------------------------------
 REVOKE UPDATE, DELETE ON public.games FROM authenticated;
-REVOKE INSERT, UPDATE, DELETE ON public.game_turns FROM authenticated;
+REVOKE UPDATE, DELETE ON public.game_turns FROM authenticated;
+
 GRANT SELECT, INSERT ON public.games TO authenticated;
-GRANT SELECT ON public.game_turns TO authenticated;
+GRANT SELECT, INSERT ON public.game_turns TO authenticated;
 
 REVOKE ALL ON FUNCTION public.advance_game_turn_atomic(
   uuid, integer, text, numeric, integer, integer, numeric, numeric, numeric, numeric, numeric,
