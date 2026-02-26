@@ -1,7 +1,3 @@
-import { NextResponse } from 'next/server';
+import { handleAdvancePost } from './handler';
 
-export async function POST() {
-  return NextResponse.json({ error: 'Endpoint moved. Use POST /advance.' }, { status: 410 });
-}
-
-export const dynamic = 'force-dynamic';
+export const POST = handleAdvancePost;

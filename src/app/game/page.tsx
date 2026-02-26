@@ -137,7 +137,7 @@ export default function GamePage() {
     setAdvancing(true);
 
     try {
-      const res = await fetch('/advance', {
+      const res = await fetch('/api/advance', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

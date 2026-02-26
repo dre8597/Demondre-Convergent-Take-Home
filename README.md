@@ -53,9 +53,9 @@ npm run dev
   - lose when cash reaches `<= 0`
   - win when reaching quarter 40 with positive cash
 
-### API + persistence architecture (`POST /advance`)
-- **Canonical route used by the game UI**: `POST /advance` (see `fetch('/advance', ...)` in `src/app/game/page.tsx`).
-- Route wiring: `src/app/advance/route.ts` binds `POST` to `handleAdvancePost` in `src/app/api/advance/handler.ts`.
+### API + persistence architecture (`POST /api/advance`)
+- **Canonical route used by the game UI**: `POST /api/advance` (see `fetch('/api/advance', ...)` in `src/app/game/page.tsx`).
+- Route wiring: `src/app/api/advance/route.ts` binds `POST` to `handleAdvancePost` in `src/app/api/advance/handler.ts`.
 - Strict boundary checks in handler:
   - `Content-Type: application/json`
   - malformed JSON rejection

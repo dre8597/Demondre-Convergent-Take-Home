@@ -249,9 +249,9 @@ export async function handleAdvancePost(request: Request, deps: AdvanceHandlerDe
 
   const sourcePath = (() => {
     try {
-      return new URL(request.url).pathname.slice(0, 64) || '/advance';
+      return new URL(request.url).pathname.slice(0, 64) || '/api/advance';
     } catch {
-      return '/advance';
+      return '/api/advance';
     }
   })();
 

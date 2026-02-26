@@ -39,7 +39,7 @@ const makeRequest = ({
   body,
   headers,
 }: {
-  path: '/api/advance' | '/advance';
+  path: '/api/advance';
   body: string;
   headers: Record<string, string>;
 }) => {
@@ -201,18 +201,15 @@ const callBothRoutes = async ({
 }) => {
   const createSupabaseClient = () => createSupabaseMock({ user, gameFound, rpcErrorCode });
 
-  const [apiResponse, aliasResponse] = await Promise.all([
+  const [apiResponse] = await Promise.all([
     handleAdvancePost(makeRequest({ path: '/api/advance', body, headers }), { createSupabaseClient }),
-    handleAdvancePost(makeRequest({ path: '/advance', body, headers }), { createSupabaseClient }),
   ]);
 
-  const [apiBody, aliasBody] = await Promise.all([apiResponse.json(), aliasResponse.json()]);
+  const apiBody = await apiResponse.json();
 
   return {
     apiResponse,
-    aliasResponse,
     apiBody,
-    aliasBody,
   };
 };
 
@@ -234,9 +231,7 @@ test('unauthenticated denial parity', async () => {
   });
 
   assert.equal(result.apiResponse.status, 401);
-  assert.equal(result.aliasResponse.status, 401);
   assert.equal(result.apiBody.error, 'Unauthorized');
-  assert.equal(result.aliasBody.error, 'Unauthorized');
 });
 
 test('malformed JSON parity', async () => {
@@ -247,9 +242,7 @@ test('malformed JSON parity', async () => {
   });
 
   assert.equal(result.apiResponse.status, 400);
-  assert.equal(result.aliasResponse.status, 400);
   assert.equal(result.apiBody.error, 'Malformed JSON body');
-  assert.equal(result.aliasBody.error, 'Malformed JSON body');
 });
 
 test('wrong content-type parity', async () => {
@@ -260,9 +253,7 @@ test('wrong content-type parity', async () => {
   });
 
   assert.equal(result.apiResponse.status, 415);
-  assert.equal(result.aliasResponse.status, 415);
   assert.equal(result.apiBody.error, 'Unsupported Media Type: expected application/json');
-  assert.equal(result.aliasBody.error, 'Unsupported Media Type: expected application/json');
 });
 
 test('unknown-field rejection parity', async () => {
@@ -284,11 +275,8 @@ test('unknown-field rejection parity', async () => {
   });
 
   assert.equal(result.apiResponse.status, 400);
-  assert.equal(result.aliasResponse.status, 400);
   assert.equal(result.apiBody.error, 'Invalid parameters');
-  assert.equal(result.aliasBody.error, 'Invalid parameters');
   assert.ok(Array.isArray(result.apiBody.details));
-  assert.ok(Array.isArray(result.aliasBody.details));
 });
 
 test('success-path equivalence', async () => {
@@ -300,16 +288,12 @@ test('success-path equivalence', async () => {
   });
 
   assert.equal(result.apiResponse.status, 200);
-  assert.equal(result.aliasResponse.status, 200);
 
   assert.equal(result.apiBody.game.current_quarter, 1);
-  assert.equal(result.aliasBody.game.current_quarter, 1);
-  assert.equal(result.apiBody.game.status, result.aliasBody.game.status);
+  assert.equal(result.apiBody.game.status, 'active');
 
   assert.equal(typeof result.apiBody.results.net_income, 'number');
-  assert.equal(typeof result.aliasBody.results.net_income, 'number');
   assert.equal(result.apiBody.replayed, false);
-  assert.equal(result.aliasBody.replayed, false);
   assert.equal(typeof result.apiBody.requestId, 'string');
 });
 
@@ -323,11 +307,8 @@ test('rpc conflict mapping parity', async () => {
   });
 
   assert.equal(result.apiResponse.status, 409);
-  assert.equal(result.aliasResponse.status, 409);
   assert.equal(result.apiBody.code, 'QUARTER_CONFLICT');
-  assert.equal(result.aliasBody.code, 'QUARTER_CONFLICT');
   assert.equal(result.apiBody.error, 'Conflict: Game state already advanced');
-  assert.equal(result.aliasBody.error, 'Conflict: Game state already advanced');
 });
 
 test('idempotent retry with same requestId replays instead of advancing twice', async () => {
