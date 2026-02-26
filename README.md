@@ -110,6 +110,8 @@ Displayed in `src/app/game/page.tsx` on win:
 
 - **Chart rendering** was intentionally descoped in favor of the required **last-4-quarter table** (requirement allows chart *or* table).
 - **Database migration runner script** in npm scripts is not included; apply `supabase/schema.sql` manually in the Supabase SQL editor.
+- **No Pagination** was implemented for the game history table, we only show the last 4 turns.
+
 
 ## Known issues
 
