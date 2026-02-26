@@ -19,10 +19,10 @@ NEXT_PUBLIC_SUPABASE_URL=your-supabase-project-url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
 ```
 
-3) Apply the submit-ready root `schema.sql` in your Supabase SQL editor.
+3) Apply `supabase/schema.sql` in your Supabase SQL editor.
 
-```sql
--- run schema.sql
+```text
+supabase/schema.sql
 ```
 
 4) Start the app:
@@ -112,7 +112,7 @@ Displayed in `src/app/game/page.tsx` on win:
 
 - **Chart rendering** was intentionally descoped in favor of the required **last-4-quarter table** (requirement allows chart *or* table).
 - **One canonical mutation handler** instead of split business logic per route: both `/advance` and `/api/advance` intentionally share one handler for parity and reduced drift.
-- **Database migration runner script** in npm scripts is not included; schema is provided as `schema.sql` (submit-ready baseline) and `supabase/schema.sql` (migration-friendly variant) for manual application in Supabase SQL editor.
+- **Database migration runner script** in npm scripts is not included; apply `supabase/schema.sql` manually in the Supabase SQL editor.
 
 ## Known issues
 
@@ -122,18 +122,10 @@ Displayed in `src/app/game/page.tsx` on win:
 
 ## Migration and runtime notes (Supabase)
 
-- `schema.sql` (project root) is the **single-file submission schema** for brand-new databases; it is rerunnable and includes the complete final state.
-- `supabase/schema.sql` remains the **migration-friendly schema** for existing projects and is rerunnable via guarded DDL.
-- Rerunnable patterns used across schema artifacts:
-  - `CREATE TABLE IF NOT EXISTS`
-  - `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`
-  - `DO $$ ... IF NOT EXISTS` guarded constraints
-  - `CREATE UNIQUE INDEX IF NOT EXISTS`
-  - `CREATE OR REPLACE FUNCTION` for RPC evolution
-- Migration-safe expectation for this RPC: keep the function signature synchronized with handler call arguments; when extending parameters, update both SQL signature and handler payload in the same change to preserve deploy compatibility.
-- Conflict/idempotency safety relies on `game_turns_game_id_request_id_uq` and request metadata columns (`request_id`, `actor_user_id`, `request_source`), which are added with `IF NOT EXISTS` guards.
-- Existing environments can re-run `supabase/schema.sql` without destructive resets; the brand-new setup path should run root `schema.sql`.
-- The RPC is `SECURITY DEFINER`; DML on game tables is restricted and turn advancement is intended to flow through the RPC.
+- Use `supabase/schema.sql` as the single source of truth for database setup.
+- The script is safe to re-run and contains tables, constraints, policies, and the `advance_game_turn_atomic` RPC used by the API.
+- Keep the RPC signature in sync with `src/app/api/advance/handler.ts` whenever parameters change.
+- The RPC is `SECURITY DEFINER`; turn advancement is intended to flow through the RPC rather than direct client-side table updates.
 
 ## Verification commands
 
